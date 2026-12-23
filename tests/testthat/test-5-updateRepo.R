@@ -353,3 +353,118 @@ for (pkg_type in names(types)) {
     }
   )
 }
+
+test_that("addPackage passes filters to pkgDep and makeRepo", {
+  tmp <- tempfile("miniCRAN_filters_")
+  dir.create(tmp, recursive = TRUE)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+  src_repo <- file.path(tmp, "src_repo")
+  src_contrib <- file.path(src_repo, "src", "contrib")
+  dir.create(src_contrib, recursive = TRUE)
+
+  make_source_tar <- function(name, deps = NULL) {
+    pkg_dir <- file.path(tmp, name)
+    dir.create(file.path(pkg_dir, "R"), recursive = TRUE)
+    writeLines(
+      c(
+        paste0("Package: ", name),
+        "Version: 1.0.0",
+        paste0("Title: ", name),
+        paste0("Description: Test package ", name, "."),
+        "License: GPL-2",
+        paste0("Depends: ", paste(c("R (>= 99.0.0)", deps), collapse = ", "))
+      ),
+      file.path(pkg_dir, "DESCRIPTION")
+    )
+    writeLines("f <- function() 1", file.path(pkg_dir, "R", "f.R"))
+    old_wd <- setwd(tmp)
+    on.exit(setwd(old_wd), add = TRUE)
+    utils::tar(
+      file.path(src_contrib, paste0(name, "_1.0.0.tar.gz")),
+      files = name,
+      compression = "gzip"
+    )
+  }
+
+  make_source_tar("futuredep")
+  make_source_tar("futurepkg", deps = "futuredep")
+  tools::write_PACKAGES(src_contrib, type = "source")
+
+  src_url <- paste0("file:///", normalizePath(src_repo, winslash = "/"))
+
+  dst_deps_true <- file.path(tmp, "dst_deps_true")
+  dir.create(dst_deps_true)
+
+  expect_error(
+    addPackage(
+      "futurepkg",
+      path = dst_deps_true,
+      repos = src_url,
+      type = "source",
+      quiet = TRUE
+    )
+  )
+
+  addPackage(
+    "futurepkg",
+    path = dst_deps_true,
+    repos = src_url,
+    type = "source",
+    deps = TRUE,
+    quiet = TRUE,
+    filters = character(0)
+  )
+
+  expect_true(
+    all(
+      c("futuredep", "futurepkg") %in%
+        pkgAvail(
+          dst_deps_true,
+          type = "source",
+          filters = character(0),
+          quiet = TRUE
+        )[, "Package"]
+    )
+  )
+  expect_true(
+    all(
+      file.exists(
+        file.path(
+          dst_deps_true,
+          "src",
+          "contrib",
+          c("futuredep_1.0.0.tar.gz", "futurepkg_1.0.0.tar.gz", "PACKAGES.gz")
+        )
+      )
+    )
+  )
+
+  dst_deps_false <- file.path(tmp, "dst_deps_false")
+  dir.create(dst_deps_false)
+
+  addPackage(
+    "futurepkg",
+    path = dst_deps_false,
+    repos = src_url,
+    type = "source",
+    deps = FALSE,
+    quiet = TRUE,
+    filters = character(0)
+  )
+
+  expect_true(
+    "futurepkg" %in%
+      pkgAvail(
+        dst_deps_false,
+        type = "source",
+        filters = character(0),
+        quiet = TRUE
+      )[, "Package"]
+  )
+  expect_false(
+    file.exists(
+      file.path(dst_deps_false, "src", "contrib", "futuredep_1.0.0.tar.gz")
+    )
+  )
+})

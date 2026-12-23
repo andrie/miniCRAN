@@ -12,7 +12,8 @@ addPackage(
   Rversion = R.version,
   writePACKAGES = TRUE,
   deps = TRUE,
-  quiet = FALSE
+  quiet = FALSE,
+  filters = NULL
 )
 }
 \arguments{
@@ -44,6 +45,8 @@ added (default \code{TRUE}).}
 
 \item{quiet}{If TRUE, suppress status messages (if any), and the progress bar
 during download.}
+
+\item{filters}{passed to \link[utils:available.packages]{utils::available.packages}}
 }
 \value{
 Installs the packages, rebuilds the package index, and invisibly
