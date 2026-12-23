@@ -99,7 +99,8 @@ addPackage <- function(
   Rversion = R.version,
   writePACKAGES = TRUE,
   deps = TRUE,
-  quiet = FALSE
+  quiet = FALSE,
+  filters = NULL
 ) {
   if (is.null(path) || is.null(pkgs))
     stop("path and pkgs must both be specified.")
@@ -114,7 +115,14 @@ addPackage <- function(
     prev <- prev[[1]]
     prev.df <- getPkgVersFromFile(prev)
 
-    if (deps) pkgs <- pkgDep(pkgs, repos = repos, type = t, Rversion = Rversion)
+    if (deps)
+      pkgs <- pkgDep(
+        pkgs,
+        repos = repos,
+        type = t,
+        Rversion = Rversion,
+        filters = filters
+      )
 
     makeRepo(
       pkgs = pkgs,
@@ -124,6 +132,7 @@ addPackage <- function(
       Rversion = Rversion,
       download = TRUE,
       writePACKAGES = FALSE,
+      filters = filters,
       quiet = quiet
     )
 
